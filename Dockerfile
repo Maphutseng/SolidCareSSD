@@ -10,18 +10,20 @@ WORKDIR /app
 
 COPY . .
 
-RUN composer install --no-dev --optimize-autoloader
+RUN composer install --no-dev --optimize-autoloader --no-scripts
 
 RUN mkdir -p storage bootstrap/cache \
-    && chmod -R 775 storage bootstrap/cache
+    storage/app storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && chmod -R 775 storage bootstrap/cache \
+    && sed -i 's/\r$//' docker/start.sh \
+    && chmod +x docker/start.sh
 
-# IMPORTANT: FORCE NO CACHE
-RUN php artisan config:clear
-RUN php artisan cache:clear
-RUN php artisan view:clear
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    CACHE_STORE=file \
+    SESSION_DRIVER=file \
+    QUEUE_CONNECTION=sync
 
 EXPOSE 10000
 
-CMD php artisan config:clear && \
-    php artisan cache:clear && \
-    php artisan serve --host=0.0.0.0 --port=$PORT
+CMD ["sh", "docker/start.sh"]
