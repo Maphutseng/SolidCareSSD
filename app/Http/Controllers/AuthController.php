@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Counselling\Models\EmergencyCounsellingModel;
 use App\Counselling\Support\DatasetEmergencyCounsellingResponder;
 use App\Mail\CounsellingSessionScheduled;
+use App\Mail\CrisisRiskChatAlert;
 use App\Mail\CheckoutApproved;
 use App\Mail\CheckoutRejected;
 use App\Mail\CheckoutRequestSubmitted;
@@ -16,6 +17,7 @@ use App\Models\ClinicStockComment;
 use App\Models\ClinicStockItem;
 use App\Models\ClinicStockReceipt;
 use App\Models\ClinicStockUsage;
+use App\Models\ChatMessage;
 use App\Models\CounsellingBooking;
 use App\Models\ReferralComment;
 use App\Models\Student;
@@ -26,8 +28,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -42,6 +46,113 @@ class AuthController extends Controller
         }
 
         return view('auth.login');
+    }
+
+    public function showForgotPasswordForm()
+    {
+        if (Auth::check() || Auth::guard('admin')->check()) {
+            return redirect()->route('home');
+        }
+
+        return view('auth.forgot-password');
+    }
+
+    public function sendPasswordResetLink(Request $request)
+    {
+        $request->merge([
+            'email' => $this->normalizeLoginIdentifier($request->input('email')),
+        ]);
+
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        $user = User::whereRaw('LOWER(TRIM(email)) = ?', [$data['email']])->first();
+        if (! $user) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'No account was found for that email address.']);
+        }
+
+        $code = (string) random_int(100000, 999999);
+        DB::table(config('auth.passwords.users.table', 'password_reset_tokens'))->updateOrInsert(
+            ['email' => $data['email']],
+            [
+                'token' => Hash::make($code),
+                'created_at' => now(),
+            ]
+        );
+
+        Mail::raw(
+            "Your SolidCare password reset verification code is {$code}. Enter this code on the password reset screen to choose a new password. This code expires in 60 minutes.",
+            function ($message) use ($user) {
+                $message
+                    ->to($user->email)
+                    ->subject('SolidCare password reset verification code');
+            }
+        );
+
+        return redirect()
+            ->route('password.verify', ['email' => $data['email']])
+            ->with('status', 'A verification code has been sent to your email. Enter it below with your new password.');
+    }
+
+    public function showResetPasswordVerificationForm(Request $request)
+    {
+        if (Auth::check() || Auth::guard('admin')->check()) {
+            return redirect()->route('home');
+        }
+
+        return view('auth.reset-password', [
+            'token' => '',
+            'email' => $request->query('email', ''),
+        ]);
+    }
+
+    public function showResetPasswordForm(Request $request, string $token)
+    {
+        if (Auth::check() || Auth::guard('admin')->check()) {
+            return redirect()->route('home');
+        }
+
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => $request->query('email', ''),
+        ]);
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $request->merge([
+            'email' => $this->normalizeLoginIdentifier($request->input('email')),
+        ]);
+
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = Password::broker('users')->reset(
+            $data,
+            function (User $user, string $password) {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                    'password_temporary' => false,
+                    'temporary_password_expires_at' => null,
+                    'temporary_password_plain' => null,
+                    'remember_token' => Str::random(60),
+                ])->save();
+            }
+        );
+
+        if ($status === Password::PASSWORD_RESET) {
+            return redirect()->route('login')->with('status', 'Your password has been changed. You can now sign in with the new password.');
+        }
+
+        return back()
+            ->withInput($request->only('email'))
+            ->withErrors(['email' => __($status)]);
     }
 
     public function login(Request $request)
@@ -574,11 +685,19 @@ class AuthController extends Controller
                     ->with('user')
                     ->latest()
                     ->get();
+            $dangerousChatMessages = Schema::hasTable('chat_messages')
+                ? $this->dangerousSituationChatMessagesQuery($reportType, $startDate, $endDate)
+                    ->with('user')
+                    ->latest()
+                    ->limit(50)
+                    ->get()
+                : collect();
 
             return view('counselling.psychologist', compact(
                 'user',
                 'bookings',
                 'reportBookings',
+                'dangerousChatMessages',
                 'reportType',
                 'reportYear',
                 'reportMonth',
@@ -605,9 +724,17 @@ class AuthController extends Controller
         $bookings = CounsellingBooking::where('user_id', $user->id)
             ->latest()
             ->get();
+        $chatMessages = Schema::hasTable('chat_messages')
+            ? ChatMessage::where('user_id', $user->id)
+                ->latest()
+                ->limit(50)
+                ->get()
+                ->reverse()
+                ->values()
+            : collect();
         $unavailableSessionSlots = $this->unavailableCounsellingSessionSlots();
 
-        return view('counselling.student', compact('user', 'bookings', 'emergencyChatMeta', 'unavailableSessionSlots'));
+        return view('counselling.student', compact('user', 'bookings', 'chatMessages', 'emergencyChatMeta', 'unavailableSessionSlots'));
     }
 
     public function storeCounsellingBooking(Request $request)
@@ -825,9 +952,40 @@ class AuthController extends Controller
             ->values()
             ->all();
 
+        if (Schema::hasTable('chat_messages')) {
+            $history = ChatMessage::where('user_id', $user->id)
+                ->latest()
+                ->limit(8)
+                ->get()
+                ->reverse()
+                ->map(fn (ChatMessage $message) => [
+                    'role' => $message->role,
+                    'content' => $message->content,
+                ])
+                ->values()
+                ->all();
+
+            $isDangerousSituation = $this->looksLikeDangerousSituation($data['message']);
+
+            $studentMessage = ChatMessage::create([
+                'user_id' => $user->id,
+                'role' => 'user',
+                'content' => $data['message'],
+                'sentiment' => $isDangerousSituation ? 'crisis_risk' : null,
+                'sentiment_score' => $isDangerousSituation ? 100 : null,
+            ]);
+
+            if ($isDangerousSituation) {
+                $this->alertCounsellingManagersOfDangerousSituation($user, $studentMessage);
+            }
+        }
+
         $apiKey = config('services.openai.api_key');
         if (! is_string($apiKey) || trim($apiKey) === '') {
-            return response()->json($datasetResponder->respond($data['message'], $history));
+            $payload = $datasetResponder->respond($data['message'], $history);
+            $this->storeEmergencyChatAssistantReply($user, $payload['reply'] ?? null);
+
+            return response()->json($payload);
         }
 
         $payload = $emergencyCounsellingModel->buildPayload($data['message'], $history);
@@ -842,13 +1000,21 @@ class AuthController extends Controller
         } catch (\Throwable $exception) {
             report($exception);
 
-            return response()->json($datasetResponder->respond($data['message'], $history));
+            $payload = $datasetResponder->respond($data['message'], $history);
+            $this->storeEmergencyChatAssistantReply($user, $payload['reply'] ?? null);
+
+            return response()->json($payload);
         }
 
         $reply = $this->extractEmergencyCounsellingReply((array) $response);
         if (! $reply) {
-            return response()->json($datasetResponder->respond($data['message'], $history));
+            $payload = $datasetResponder->respond($data['message'], $history);
+            $this->storeEmergencyChatAssistantReply($user, $payload['reply'] ?? null);
+
+            return response()->json($payload);
         }
+
+        $this->storeEmergencyChatAssistantReply($user, $reply);
 
         return response()->json([
             'reply' => $reply,
@@ -3473,6 +3639,112 @@ class AuthController extends Controller
         $reply = trim(implode("\n\n", array_filter($texts)));
 
         return $reply !== '' ? $reply : null;
+    }
+
+    protected function storeEmergencyChatAssistantReply(User $user, ?string $reply): void
+    {
+        if (! $reply || ! Schema::hasTable('chat_messages')) {
+            return;
+        }
+
+        ChatMessage::create([
+            'user_id' => $user->id,
+            'role' => 'assistant',
+            'content' => $reply,
+        ]);
+    }
+
+    protected function alertCounsellingManagersOfDangerousSituation(User $student, ChatMessage $message): void
+    {
+        $recipients = User::query()
+            ->whereIn('role', ['psychologist', 'executive'])
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->filter(fn ($email) => is_string($email) && trim($email) !== '')
+            ->unique()
+            ->values();
+
+        if ($recipients->isEmpty()) {
+            return;
+        }
+
+        foreach ($recipients as $email) {
+            try {
+                Mail::to($email)->send(new CrisisRiskChatAlert($student, $message));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
+    }
+
+    protected function dangerousSituationChatMessagesQuery(string $reportType, Carbon $startDate, Carbon $endDate)
+    {
+        return ChatMessage::query()
+            ->where('role', 'user')
+            ->when($reportType !== 'general', function ($query) use ($startDate, $endDate) {
+                $query->whereBetween('created_at', [$startDate, $endDate]);
+            })
+            ->where(function ($query) {
+                $query->where('sentiment', 'crisis_risk');
+
+                foreach ($this->dangerousSituationTerms() as $term) {
+                    $query->orWhereRaw('LOWER(content) LIKE ?', ['%' . $term . '%']);
+                }
+            });
+    }
+
+    protected function looksLikeDangerousSituation(string $message): bool
+    {
+        $normalized = Str::of($message)
+            ->lower()
+            ->replaceMatches('/[^a-z0-9\s]+/', ' ')
+            ->replaceMatches('/\s+/', ' ')
+            ->trim()
+            ->toString();
+
+        if ($normalized === '') {
+            return false;
+        }
+
+        foreach ($this->dangerousSituationTerms() as $term) {
+            if (str_contains($normalized, $term)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function dangerousSituationTerms(): array
+    {
+        return [
+            'suicide',
+            'suicidal',
+            'kill myself',
+            'killing myself',
+            'hurt myself',
+            'harm myself',
+            'harming myself',
+            'self harm',
+            'self harming',
+            'end my life',
+            'take my life',
+            'want to die',
+            'wish i was dead',
+            'dont want to live',
+            'don t want to live',
+            "don't want to live",
+            'do not want to live',
+            'no reason to live',
+            'overdose',
+            'cut myself',
+            'hang myself',
+            'jump off',
+            'kill someone',
+            'killing someone',
+            'hurt someone',
+            'harm someone',
+        ];
     }
 
     protected function reportFiltersFromRequest(Request $request): array

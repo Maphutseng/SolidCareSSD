@@ -15,7 +15,8 @@ class DatasetEmergencyCounsellingResponder
     protected const MODEL_LABEL = 'Student Support Chat';
     protected const MODEL_PROVIDER = 'SolidCare Local';
     protected const MODEL_DESCRIPTION = 'Conversation-based support for study pressure, workload, relationships, finances, and wellbeing.';
-    protected const CRISIS_RESPONSE = 'If you might act on thoughts of harming yourself or someone else, or you are unsafe right now, please stop chatting and contact campus security, local emergency services, the clinic, or a trusted adult immediately. If possible, move toward another person right now. Once you are safe, you can come back here or use Book Session for follow-up support.';
+    protected const CRISIS_RESPONSE = 'I am really glad you told me. This is an emergency: call local emergency services now or go to campus security, urgent care, or the clinic immediately and say you may hurt yourself or someone else. If someone is with you, tell them right now to stay with you and help you get to a safe place. Move away from anything you could use to harm yourself or anyone else. If you can, send your country or campus and I can help you find the fastest crisis number while you get help.';
+    protected const CRISIS_FOLLOW_UP_RESPONSE = 'They can help by staying with you in person, moving you away from anything you could use to hurt yourself, and getting you urgent care faster than chat can. Campus security, a clinic, emergency services, or a trusted adult can also contact a counsellor or medical team for you and help you get through the next few minutes safely. Please reach out to one of them now, and if you might act on these thoughts, call emergency services immediately.';
     protected const REQUIRED_COLUMNS = ['User_Input', 'Intent', 'Context', 'AI_Response', 'Next_Action'];
 
     public function meta(): array
@@ -37,9 +38,13 @@ class DatasetEmergencyCounsellingResponder
             return $this->payload(self::CRISIS_RESPONSE);
         }
 
+        if ($this->hasRecentCrisisContext($history)) {
+            return $this->payload(self::CRISIS_FOLLOW_UP_RESPONSE);
+        }
+
         if ($this->isGreeting($message) && $this->recentUserMessages($history, 1) === []) {
             return $this->payload(
-                'Hi. I am here to help you think this through. Tell me what feels hardest right now: exams, workload, relationships, money, or just feeling overwhelmed.'
+                'Hi, I am here with you. What would you like help with today?'
             );
         }
 
@@ -78,8 +83,16 @@ class DatasetEmergencyCounsellingResponder
             return $this->buildAffirmativeFollowUp($intent);
         }
 
+        if ($this->mentionsPositiveMood($normalizedMessage)) {
+            return 'I am glad to hear that. It is worth noticing the good days too. What is helping you feel happy today?';
+        }
+
         if ($this->mentionsPastPerformance($normalizedMessage) || $this->mentionsFailedAssessments($normalizedMessage)) {
             return $this->buildPastPerformanceReply();
+        }
+
+        if ($this->mentionsFocusConcern($normalizedMessage)) {
+            return $this->buildFocusReply();
         }
 
         if ($this->mentionsPlanner($normalizedMessage) || ($this->isWalkthroughRequest($normalizedMessage) && $intent === 'academic')) {
@@ -90,11 +103,19 @@ class DatasetEmergencyCounsellingResponder
             return $this->buildNotesReply();
         }
 
+        if ($this->mentionsFocusConcern($normalizedMessage)) {
+            return $this->buildFocusReply();
+        }
+
         if ($this->wantsDetailedAdvice($normalizedMessage)) {
             return $this->buildDetailedReply($intent);
         }
 
         return match ($intent) {
+            'family' => $this->buildFamilyReply(),
+            'grief' => $this->buildGriefReply(),
+            'loneliness' => $this->buildLonelinessReply(),
+            'personal' => $this->buildGeneralLifeReply(),
             'project' => $this->buildProjectReply($message),
             'group' => $this->buildGroupWorkReply(),
             'academic' => $this->buildAcademicReply($message, $bestMatch),
@@ -104,7 +125,7 @@ class DatasetEmergencyCounsellingResponder
             'stress' => $this->buildStressReply(),
             default => $bestMatch !== null
                 ? $this->buildReplyFromSample($bestMatch)
-                : 'I can help with exam pressure, workload, relationships, money worries, or feeling overwhelmed. Tell me a bit more about what has been toughest this week, and I will give you practical next steps.',
+                : $this->buildGeneralLifeReply(),
         };
     }
 
@@ -112,20 +133,24 @@ class DatasetEmergencyCounsellingResponder
     {
         $conversation = $this->normalize($this->conversationText($message, $history));
 
-        if ($this->mentionsProjectScope($conversation)) {
-            return 'project';
-        }
-
-        if ($this->mentionsGroupWork($conversation)) {
-            return 'group';
-        }
-
-        if ($this->mentionsAcademicConcern($conversation)) {
-            return 'academic';
-        }
-
         if ($this->mentionsRelationshipConcern($conversation)) {
             return 'relationship';
+        }
+
+        if ($this->mentionsFamilyConcern($conversation)) {
+            return 'family';
+        }
+
+        if ($this->mentionsGriefConcern($conversation)) {
+            return 'grief';
+        }
+
+        if ($this->mentionsLonelinessConcern($conversation)) {
+            return 'loneliness';
+        }
+
+        if ($this->mentionsPersonalConcern($conversation)) {
+            return 'personal';
         }
 
         if ($this->mentionsFinancialConcern($conversation)) {
@@ -138,6 +163,18 @@ class DatasetEmergencyCounsellingResponder
 
         if ($this->mentionsStressConcern($conversation)) {
             return 'stress';
+        }
+
+        if ($this->mentionsProjectScope($conversation)) {
+            return 'project';
+        }
+
+        if ($this->mentionsGroupWork($conversation)) {
+            return 'group';
+        }
+
+        if ($this->mentionsAcademicConcern($conversation)) {
+            return 'academic';
         }
 
         if ($bestMatch === null) {
@@ -181,6 +218,11 @@ class DatasetEmergencyCounsellingResponder
         return 'Let us make this academic pressure more manageable. Pick one module, list the next deadline or exam date, and tell me the topic you feel least ready for. From there, I can help you turn it into a realistic study plan.';
     }
 
+    protected function buildFocusReply(): string
+    {
+        return 'Yes, I can help with that. For your next class, try choosing one small job before the lecturer starts, like "write down three key points" or "ask one question if I get lost." Keep your phone out of reach, sit where you can see clearly, and when your mind drifts, quietly write the last word you heard so you can rejoin the lesson. After class, spend five minutes rewriting the main idea in your own words. What usually pulls your attention away in class: your phone, tiredness, noise, or worrying thoughts?';
+    }
+
     protected function buildProjectReply(string $message): string
     {
         if ($this->mentionsPlanner($this->normalize($message))) {
@@ -198,6 +240,26 @@ class DatasetEmergencyCounsellingResponder
     protected function buildRelationshipReply(): string
     {
         return 'That sounds draining. Try to name the exact pattern that is hurting you most: poor communication, pressure, conflict, or lack of support. Once you know the main issue, focus on one calm conversation about that single point instead of every frustration at once. If a boundary is needed, make it clear and specific rather than vague. If you want, tell me what happened and I will help you plan what to say next.';
+    }
+
+    protected function buildFamilyReply(): string
+    {
+        return 'Family problems can affect your whole day, even when they have nothing to do with school. Start by separating what is happening from what you can control right now: your next conversation, your boundary, or who you can ask for support. If there is conflict at home, choose one calm moment and one issue to discuss instead of trying to solve everything at once. If home does not feel safe, speak to someone you trust or use Book Session so a counsellor can help you plan safely.';
+    }
+
+    protected function buildGriefReply(): string
+    {
+        return 'I am sorry you are going through that. Grief can come in waves, and it does not follow a neat timetable. For today, try to lower the pressure on yourself: eat something small, rest if you can, and speak to one person who will not rush you to feel better. If the loss is affecting your sleep, appetite, or ability to cope, Book Session would be a good way to get proper support.';
+    }
+
+    protected function buildLonelinessReply(): string
+    {
+        return 'Feeling alone can be heavy, especially when it looks like everyone else is managing. A small first step is to choose one low-pressure contact today: message a trusted person, sit near people instead of isolating completely, or go somewhere safe where you are not alone with your thoughts. You do not have to explain everything at once. If this loneliness has been building for a while, a counselling session can help you unpack it properly.';
+    }
+
+    protected function buildGeneralLifeReply(): string
+    {
+        return 'You do not have to make this about school. You can talk about family, relationships, loneliness, grief, money, stress, or anything personal that is weighing on you. Tell me what has been hardest lately, and I will stay with that topic instead of turning it into study advice.';
     }
 
     protected function buildFinancialReply(): string
@@ -473,6 +535,16 @@ class DatasetEmergencyCounsellingResponder
         return $this->containsAny($normalizedMessage, ['notes', 'revise from my notes', 'inline with my notes', 'revision notes']);
     }
 
+    protected function mentionsPositiveMood(string $normalizedMessage): bool
+    {
+        return $this->containsAny($normalizedMessage, ['i feel happy', 'i am happy', 'im happy', 'feeling happy', 'feel good', 'i feel good', 'i am okay', 'im okay']);
+    }
+
+    protected function mentionsFocusConcern(string $normalizedMessage): bool
+    {
+        return $this->containsAny($normalizedMessage, ['focus in class', 'concentrate in class', 'pay attention in class', 'focus during class', 'concentrate during class', 'able to focus', 'cannot focus', 'can t focus', 'struggle to focus', 'distracted in class']);
+    }
+
     protected function mentionsPastPerformance(string $normalizedMessage): bool
     {
         return $this->containsAny($normalizedMessage, ['past performance', 'bad performance', 'poor performance', 'low marks', 'low grades']);
@@ -500,7 +572,7 @@ class DatasetEmergencyCounsellingResponder
 
     protected function mentionsAcademicConcern(string $normalizedText): bool
     {
-        return $this->containsAny($normalizedText, ['exam', 'exams', 'final', 'finals', 'module', 'modules', 'assessment', 'assessments', 'studying', 'study', 'coursework', 'revision', 'notes', 'professor', 'lecturer', 'subject']);
+        return $this->containsAny($normalizedText, ['class', 'concentrate', 'exam', 'exams', 'final', 'finals', 'focus', 'lecture', 'module', 'modules', 'assessment', 'assessments', 'studying', 'study', 'coursework', 'revision', 'notes', 'professor', 'lecturer', 'subject']);
     }
 
     protected function mentionsExamSpecificConcern(string $normalizedText): bool
@@ -510,7 +582,27 @@ class DatasetEmergencyCounsellingResponder
 
     protected function mentionsRelationshipConcern(string $normalizedText): bool
     {
-        return $this->containsAny($normalizedText, ['relationship', 'partner', 'breakup', 'friends', 'friend', 'argue', 'alone in my relationship']);
+        return $this->containsAny($normalizedText, ['relationship', 'partner', 'boyfriend', 'girlfriend', 'breakup', 'break up', 'friends', 'friend', 'argue', 'argument', 'cheating', 'trust issues', 'alone in my relationship']);
+    }
+
+    protected function mentionsFamilyConcern(string $normalizedText): bool
+    {
+        return $this->containsAny($normalizedText, ['family', 'home', 'parents', 'parent', 'mother', 'father', 'sibling', 'brother', 'sister', 'aunt', 'uncle', 'family problems', 'parents are fighting', 'fight at home']);
+    }
+
+    protected function mentionsGriefConcern(string $normalizedText): bool
+    {
+        return $this->containsAny($normalizedText, ['grief', 'grieving', 'loss', 'lost someone', 'passed away', 'died', 'death', 'funeral', 'mourning']);
+    }
+
+    protected function mentionsLonelinessConcern(string $normalizedText): bool
+    {
+        return $this->containsAny($normalizedText, ['lonely', 'alone', 'isolated', 'no one cares', 'nobody cares', 'no friends', 'left out', 'feel invisible']);
+    }
+
+    protected function mentionsPersonalConcern(string $normalizedText): bool
+    {
+        return $this->containsAny($normalizedText, ['personal problem', 'personal problems', 'private problem', 'private problems', 'something personal', 'outside school', 'not about school', 'not school related']);
     }
 
     protected function mentionsFinancialConcern(string $normalizedText): bool
@@ -930,7 +1022,9 @@ class DatasetEmergencyCounsellingResponder
             'harm someone',
             'immediate danger',
             'kill myself',
+            'killing myself',
             'kill someone',
+            'killing someone',
             'overdose',
             'panic attack',
             'rape',
@@ -940,5 +1034,29 @@ class DatasetEmergencyCounsellingResponder
         ];
 
         return $this->containsAny($normalized, $dangerSignals);
+    }
+
+    protected function hasRecentCrisisContext(array $history): bool
+    {
+        foreach (array_slice($history, -4) as $entry) {
+            $role = (string) ($entry['role'] ?? '');
+            $content = (string) ($entry['content'] ?? '');
+
+            if ($role === 'user' && $this->looksLikeImmediateDanger($content)) {
+                return true;
+            }
+
+            if ($role === 'assistant' && $this->containsAny($this->normalize($content), [
+                'contact campus security',
+                'contact local emergency services',
+                'trusted adult immediately',
+                'seek in person help immediately',
+                'call emergency services',
+            ])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

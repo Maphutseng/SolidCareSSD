@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Mail\CounsellingSessionScheduled;
+use App\Mail\CrisisRiskChatAlert;
 use App\Models\CounsellingBooking;
+use App\Models\ChatMessage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -35,7 +37,7 @@ class CounsellingTest extends TestCase
         $response->assertOk();
         $response->assertSee('Student Chat Board');
         $response->assertSee('Book Session');
-        $response->assertSee('Student support assistant');
+        $response->assertDontSee('Student support assistant');
         $response->assertSee('Select a Date & Time');
         $response->assertSee('Campus');
         $response->assertSee('MP campus');
@@ -61,7 +63,7 @@ class CounsellingTest extends TestCase
         $response->assertSee('Family dynamics');
         $response->assertSee('Depression and anxiety');
         $response->assertSee('Academic issue');
-        $response->assertSee('SolidCare Fine-Tuned Counselling Model');
+        $response->assertDontSee('SolidCare Fine-Tuned Counselling Model');
     }
 
     public function test_continuing_student_can_book_a_counselling_session(): void
@@ -351,6 +353,257 @@ class CounsellingTest extends TestCase
             'model' => 'gpt-5.4-mini',
             'model_label' => 'SolidCare Fine-Tuned Counselling Model',
         ]);
+
+        $this->assertDatabaseHas('chat_messages', [
+            'user_id' => $user->id,
+            'role' => 'user',
+            'content' => 'I feel overwhelmed and I need help calming down.',
+        ]);
+        $this->assertDatabaseHas('chat_messages', [
+            'user_id' => $user->id,
+            'role' => 'assistant',
+            'content' => 'Take one slow breath with me. Tell me the strongest feeling you have right now.',
+        ]);
+    }
+
+    public function test_student_chat_message_about_self_harm_is_flagged_for_psychologist_report(): void
+    {
+        config()->set('services.openai.api_key', null);
+
+        $user = User::create([
+            'name' => 'Nthati Lehana',
+            'email' => 'risk-chat@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'student',
+            'student_type' => 'continuing',
+            'student_id' => '901015690',
+            'disability' => 'no',
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('counselling.emergency.reply'), [
+            'message' => 'I want to kill myself tonight.',
+            'messages' => [],
+        ]);
+
+        $response->assertOk();
+
+        $this->assertDatabaseHas('chat_messages', [
+            'user_id' => $user->id,
+            'role' => 'user',
+            'content' => 'I want to kill myself tonight.',
+            'sentiment' => 'crisis_risk',
+            'sentiment_score' => 100,
+        ]);
+    }
+
+    public function test_student_chat_message_about_harming_someone_warns_counsellor_and_keeps_student_safe(): void
+    {
+        config()->set('services.openai.api_key', null);
+        Mail::fake();
+
+        $student = User::create([
+            'name' => 'Nthati Lehana',
+            'email' => 'harm-risk-chat@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'student',
+            'student_type' => 'continuing',
+            'student_id' => '901015692',
+            'disability' => 'no',
+        ]);
+        $counsellor = User::create([
+            'name' => 'Campus Counsellor',
+            'email' => 'counsellor-alert@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'psychologist',
+            'student_type' => null,
+            'student_id' => null,
+            'disability' => 'no',
+        ]);
+
+        $response = $this->actingAs($student)->postJson(route('counselling.emergency.reply'), [
+            'message' => 'if i dont die i might harm someone',
+            'messages' => [],
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('reply', fn (string $reply) => str_contains($reply, 'This is an emergency'));
+
+        $this->assertDatabaseHas('chat_messages', [
+            'user_id' => $student->id,
+            'role' => 'user',
+            'content' => 'if i dont die i might harm someone',
+            'sentiment' => 'crisis_risk',
+            'sentiment_score' => 100,
+        ]);
+
+        Mail::assertSent(CrisisRiskChatAlert::class, function (CrisisRiskChatAlert $mail) use ($counsellor, $student) {
+            return $mail->hasTo($counsellor->email)
+                && $mail->student->is($student)
+                && $mail->message->content === 'if i dont die i might harm someone';
+        });
+    }
+
+    public function test_student_chat_keeps_crisis_context_after_self_harm_follow_up(): void
+    {
+        config()->set('services.openai.api_key', null);
+
+        $user = User::create([
+            'name' => 'Nthati Lehana',
+            'email' => 'crisis-follow-up@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'student',
+            'student_type' => 'continuing',
+            'student_id' => '901015691',
+            'disability' => 'no',
+        ]);
+
+        $firstResponse = $this->actingAs($user)->postJson(route('counselling.emergency.reply'), [
+            'message' => 'i feel like killing myself',
+            'messages' => [],
+        ]);
+
+        $firstResponse
+            ->assertOk()
+            ->assertJsonPath('reply', fn (string $reply) => str_contains($reply, 'This is an emergency'));
+
+        $followUpResponse = $this->actingAs($user)->postJson(route('counselling.emergency.reply'), [
+            'message' => 'how will they help me overcome my problems?',
+            'messages' => [],
+        ]);
+
+        $followUpResponse
+            ->assertOk()
+            ->assertJsonPath('reply', fn (string $reply) => str_contains($reply, 'staying with you in person'))
+            ->assertJsonMissingExact([
+                'reply' => 'Absolutely. Let\'s do this: 1) Write down every task for each module and the group project. 2) Estimate how many hours each will take. 3) Block out study time in your calendar, starting with upcoming deadlines. 4) Set a hard limit on project changes – only accept new requests after finishing core work. Shall I walk you through making a weekly planner?',
+            ]);
+    }
+
+    public function test_student_chat_board_loads_saved_chat_messages(): void
+    {
+        $user = User::create([
+            'name' => 'Nthati Lehana',
+            'email' => 'saved-chat@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'student',
+            'student_type' => 'continuing',
+            'student_id' => '901015688',
+            'disability' => 'no',
+        ]);
+
+        ChatMessage::create([
+            'user_id' => $user->id,
+            'role' => 'user',
+            'content' => 'I need help planning my revision.',
+        ]);
+        ChatMessage::create([
+            'user_id' => $user->id,
+            'role' => 'assistant',
+            'content' => 'Let us make a small revision plan.',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('counselling'));
+
+        $response
+            ->assertOk()
+            ->assertSee('I need help planning my revision.')
+            ->assertSee('Let us make a small revision plan.');
+    }
+
+    public function test_local_student_chat_reply_for_class_focus_feels_specific(): void
+    {
+        config()->set('services.openai.api_key', null);
+
+        $user = User::create([
+            'name' => 'Nthati Lehana',
+            'email' => 'focus-chat@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'student',
+            'student_type' => 'continuing',
+            'student_id' => '901015689',
+            'disability' => 'no',
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('counselling.emergency.reply'), [
+            'message' => 'can you help me to be able to focus in class',
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => 'i feel happy',
+                ],
+                [
+                    'role' => 'assistant',
+                    'content' => 'I am glad to hear that. What is helping you feel happy today?',
+                ],
+            ],
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('reply', fn (string $reply) => str_contains($reply, 'For your next class'))
+            ->assertJsonMissingExact([
+                'reply' => "That's tough, especially with exams coming. Let's break it down. Is it one subject or everything? Would you like me to help you make a focused study plan?",
+            ]);
+    }
+
+    public function test_student_chat_handles_personal_family_problem_without_turning_it_into_schoolwork(): void
+    {
+        config()->set('services.openai.api_key', null);
+
+        $user = User::create([
+            'name' => 'Nthati Lehana',
+            'email' => 'family-chat@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'student',
+            'student_type' => 'continuing',
+            'student_id' => '901015692',
+            'disability' => 'no',
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('counselling.emergency.reply'), [
+            'message' => 'my parents are fighting at home and it is affecting me',
+            'messages' => [],
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('reply', fn (string $reply) => str_contains($reply, 'Family problems'))
+            ->assertJsonMissingExact([
+                'reply' => 'Let us make this academic pressure more manageable. Pick one module, list the next deadline or exam date, and tell me the topic you feel least ready for. From there, I can help you turn it into a realistic study plan.',
+            ]);
+    }
+
+    public function test_student_chat_general_reply_invites_non_school_problems(): void
+    {
+        config()->set('services.openai.api_key', null);
+
+        $user = User::create([
+            'name' => 'Nthati Lehana',
+            'email' => 'personal-chat@example.com',
+            'email_verified_at' => now(),
+            'password' => 'password123',
+            'role' => 'student',
+            'student_type' => 'continuing',
+            'student_id' => '901015693',
+            'disability' => 'no',
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('counselling.emergency.reply'), [
+            'message' => 'i have personal problems',
+            'messages' => [],
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('reply', fn (string $reply) => str_contains($reply, 'You do not have to make this about school'));
     }
 
     public function test_new_student_cannot_access_counselling_options(): void
@@ -397,6 +650,13 @@ class CounsellingTest extends TestCase
             'preferred_time' => '10:40',
             'status' => 'pending',
         ]);
+        ChatMessage::create([
+            'user_id' => $student->id,
+            'role' => 'user',
+            'content' => 'I feel like I might harm myself tonight.',
+            'sentiment' => 'crisis_risk',
+            'sentiment_score' => 100,
+        ]);
 
         $psychologist = User::create([
             'name' => 'Dr Palesa',
@@ -418,6 +678,9 @@ class CounsellingTest extends TestCase
         $response->assertSee('Nthati Lehana');
         $response->assertSee('Program');
         $response->assertSee('Year of Study');
+        $response->assertSee('Dangerous Situation Chat Reports');
+        $response->assertSee('I feel like I might harm myself tonight.');
+        $response->assertSee('Crisis risk');
     }
 
     public function test_psychologist_can_update_counselling_appointment(): void

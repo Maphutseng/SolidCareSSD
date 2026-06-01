@@ -504,6 +504,21 @@
         font-weight: 800;
     }
 
+    .report-count-chip.is-risk {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .report-risk-card {
+        grid-column: 1 / -1;
+        border-color: rgba(220, 38, 38, 0.22);
+        background: #fffafa;
+    }
+
+    .report-risk-card .report-card-header h4 {
+        color: #991b1b;
+    }
+
     .report-table-wrap {
         overflow: auto;
     }
@@ -643,6 +658,7 @@
     $reportCancelledSessions = $reportBookings
         ->filter(fn ($booking) => $normalizeStatus($booking->status) === 'cancelled')
         ->values();
+    $dangerousChatMessages = $dangerousChatMessages ?? collect();
     $reportScopeNote = ($reportType ?? 'general') === 'general'
         ? 'All counselling requests are included in this report.'
         : 'This report includes bookings created or scheduled within ' . ($reportLabel ?? 'the selected period') . '.';
@@ -789,9 +805,56 @@
                 <span class="report-kpi-value">{{ number_format($reportScheduledSessions->count()) }}</span>
                 <p class="report-kpi-meta mb-0">Appointments already placed on the counselling calendar.</p>
             </article>
+
+            <article class="report-kpi-card">
+                <small>Crisis Risk Chats</small>
+                <span class="report-kpi-value">{{ number_format($dangerousChatMessages->count()) }}</span>
+                <p class="report-kpi-meta mb-0">Messages mentioning self-harm, suicide, or harming someone.</p>
+            </article>
         </div>
 
         <div class="report-table-grid">
+            <article class="report-card report-risk-card">
+                <div class="report-card-header">
+                    <div>
+                        <h4>Dangerous Situation Chat Reports</h4>
+                        <p class="report-card-copy">Student chat messages that mention self-harm, suicide, killing, or harming someone. Review these as urgent follow-up signals.</p>
+                    </div>
+                    <span class="report-count-chip is-risk">{{ number_format($dangerousChatMessages->count()) }}</span>
+                </div>
+
+                @if ($dangerousChatMessages->isEmpty())
+                    <div class="report-empty">No dangerous situation chat messages were found for this report period.</div>
+                @else
+                    <div class="report-table-wrap">
+                        <table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Message</th>
+                                    <th>Detected On</th>
+                                    <th>Risk Flag</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($dangerousChatMessages as $message)
+                                    <tr>
+                                        <td>
+                                            <strong>{{ optional($message->user)->name ?? 'Unknown student' }}</strong><br>
+                                            <span class="report-note">ID {{ optional($message->user)->student_id ?: optional($message->user)->id_number ?: '-' }}</span><br>
+                                            <span class="report-note">{{ optional($message->user)->email ?? '-' }}</span>
+                                        </td>
+                                        <td>{{ \Illuminate\Support\Str::limit($message->content, 220) }}</td>
+                                        <td>{{ $message->created_at ? $message->created_at->format('d-m-Y h:i A') : '-' }}</td>
+                                        <td>{{ $message->sentiment === 'crisis_risk' ? 'Crisis risk' : 'Matched risk language' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </article>
+
             <article class="report-card">
                 <div class="report-card-header">
                     <div>

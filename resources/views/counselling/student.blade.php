@@ -6,24 +6,22 @@
 
 @push('styles')
 <style>
-    .summary-grid,
+    .support-hero,
     .panel-card,
     .stat-card,
     .session-card {
-        border-radius: 24px;
+        border-radius: 8px;
         border: 1px solid rgba(148, 163, 184, 0.18);
-        box-shadow: 0 20px 55px rgba(15, 23, 42, 0.12);
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 251, 248, 0.98));
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+        background: #ffffff;
         color: var(--text-main);
     }
 
-    .summary-grid {
+    .support-hero {
         display: grid;
-        grid-template-columns: 1.2fr 0.8fr;
-        gap: 1.25rem;
-        background: transparent;
-        border: 0;
-        box-shadow: none;
+        gap: 0.85rem;
+        padding: 1.15rem 1.25rem;
+        margin-bottom: 1rem;
     }
 
     .panel-card,
@@ -45,40 +43,58 @@
         line-height: 1.65;
     }
 
-    .action-row {
-        display: flex;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-        margin-top: 1.25rem;
-    }
-
-    .action-button,
     .submit-button {
         border: 0;
-        border-radius: 999px;
+        border-radius: 8px;
         padding: 0.95rem 1.2rem;
         font-weight: 700;
         color: #fff;
         cursor: pointer;
+        text-decoration: none;
     }
 
-    .action-button {
-        min-width: 190px;
-        background: linear-gradient(135deg, #0f6f49 0%, #0c5a3a 100%);
+    .submit-button {
+        background: #0f6f49;
     }
 
-    .action-button.is-alt {
-        background: linear-gradient(135deg, #164e63 0%, #0f3f52 100%);
+    .panel-switch {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+        margin-top: 0.9rem;
+        max-width: 430px;
+        padding: 0.35rem;
+        border-radius: 8px;
+        background: #eef2f7;
     }
 
-    .action-button:not(.is-active) {
-        opacity: 0.8;
+    .panel-tab {
+        border: 0;
+        border-radius: 8px;
+        padding: 0.75rem 0.85rem;
+        background: transparent;
+        color: #17324d;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .panel-tab.is-active {
+        background: #0f6f49;
+        color: #ffffff;
+        box-shadow: 0 6px 16px rgba(15, 111, 73, 0.18);
     }
 
     .stat-card {
         display: grid;
         gap: 1rem;
-        background: linear-gradient(135deg, rgba(22, 163, 74, 0.14), rgba(12, 74, 110, 0.08)), #f8fbff;
+        background: #f8fbff;
+    }
+
+    .booking-summary {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.25rem;
     }
 
     .stat-label {
@@ -115,87 +131,92 @@
     }
 
     .detail-panel {
-        margin-top: 1.5rem;
+        margin-top: 1rem;
     }
 
     .is-hidden {
         display: none;
     }
 
-    .safe-box {
-        margin: 1rem 0;
-        padding: 1rem 1.1rem;
-        border-radius: 18px;
-        background: linear-gradient(180deg, #fff7ed, #fff1dc);
-        border: 1px solid rgba(249, 115, 22, 0.15);
+    .student-chat-shell {
+        display: grid;
+        gap: 0.75rem;
     }
 
-    .model-spotlight {
-        margin: 1rem 0 1.25rem;
-        padding: 1rem 1.1rem;
-        border-radius: 18px;
-        border: 1px solid rgba(15, 118, 110, 0.12);
-        background: linear-gradient(180deg, #eefbf8, #f7fffd);
-    }
-
-    .model-spotlight h5 {
-        margin: 0 0 0.4rem;
-        color: #0f5132;
-    }
-
-    .model-meta {
+    .student-chat-header {
         display: flex;
-        gap: 0.6rem;
-        flex-wrap: wrap;
-        margin-top: 0.75rem;
+        justify-content: space-between;
+        gap: 1rem;
+        align-items: center;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid #e2e8f0;
     }
 
-    .model-pill {
+    .student-chat-header h4 {
+        margin-bottom: 0;
+    }
+
+    .chat-status-pill {
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
-        padding: 0.4rem 0.75rem;
+        min-height: 30px;
+        padding: 0.35rem 0.65rem;
         border-radius: 999px;
-        background: rgba(15, 118, 110, 0.1);
-        color: #115e59;
-        font-size: 0.84rem;
-        font-weight: 700;
+        background: #eef7f2;
+        color: #0f5132;
+        font-size: 0.8rem;
+        font-weight: 800;
+        white-space: nowrap;
     }
 
-    .safe-box strong {
-        display: block;
-        margin-bottom: 0.35rem;
+    .safe-box {
+        padding: 0.75rem 0.9rem;
+        border-radius: 8px;
+        background: #fffaf0;
+        border: 1px solid #fed7aa;
+    }
+
+    .safe-box p {
+        margin: 0.55rem 0 0;
+    }
+
+    .safe-box summary {
         color: #9a3412;
+        cursor: pointer;
+        font-weight: 800;
     }
 
     .message-board {
-        min-height: 280px;
-        max-height: 460px;
+        min-height: 430px;
+        max-height: 56vh;
         overflow-y: auto;
         display: grid;
-        gap: 0.85rem;
-        padding: 1rem;
-        border-radius: 18px;
-        background: linear-gradient(180deg, #f8fffb, #eef8f7);
+        align-content: start;
+        gap: 0.75rem;
+        padding: 1.1rem;
+        border-radius: 8px;
+        border: 1px solid #dbe4ee;
+        background: #f3f6fa;
     }
 
     .chat-message {
-        max-width: 86%;
-        padding: 0.9rem 1rem;
-        border-radius: 18px;
-        line-height: 1.65;
+        max-width: min(78%, 680px);
+        padding: 0.82rem 0.95rem;
+        border-radius: 10px;
+        line-height: 1.58;
         white-space: pre-wrap;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     }
 
     .chat-message.assistant {
         background: #ffffff;
-        border: 1px solid #d9e8e3;
+        border: 1px solid #e2e8f0;
         color: #17324d;
     }
 
     .chat-message.user {
         justify-self: end;
-        background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+        background: #0f6f49;
         color: #ffffff;
     }
 
@@ -203,6 +224,58 @@
         background: #fee2e2;
         border: 1px solid #fecaca;
         color: #991b1b;
+    }
+
+    .chat-message.typing {
+        color: #64748b;
+        font-style: italic;
+    }
+
+    .chat-composer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.75rem;
+        align-items: end;
+        padding: 0.65rem;
+        border: 1px solid #dbe4ee;
+        border-radius: 8px;
+        background: #ffffff;
+    }
+
+    .chat-composer .form-control {
+        min-height: 52px;
+        max-height: 150px;
+        resize: vertical;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .chat-composer .submit-button {
+        min-height: 52px;
+        white-space: nowrap;
+    }
+
+    .booking-panel {
+        margin-top: 2rem;
+        border-top: 4px solid #0f6f49;
+    }
+
+    .booking-panel-header {
+        display: grid;
+        gap: 0.35rem;
+        margin-bottom: 1.2rem;
+    }
+
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
     }
 
     .form-grid {
@@ -223,7 +296,7 @@
 
     .form-control,
     .form-select {
-        border-radius: 16px;
+        border-radius: 8px;
         border: 1px solid #d4dfeb;
         padding: 0.9rem 1rem;
         box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
@@ -237,7 +310,7 @@
 
     .slot-summary {
         padding: 0.85rem 1rem;
-        border-radius: 16px;
+        border-radius: 8px;
         border: 1px solid rgba(15, 118, 110, 0.16);
         background: #f0fdfa;
         color: #115e59;
@@ -253,7 +326,7 @@
     .slot-button {
         min-height: 46px;
         border: 1px solid #cbd5e1;
-        border-radius: 14px;
+        border-radius: 8px;
         background: #ffffff;
         color: #17324d;
         font-weight: 800;
@@ -277,7 +350,7 @@
     .booking-conflict {
         display: none;
         padding: 0.75rem 0.9rem;
-        border-radius: 14px;
+        border-radius: 8px;
         background: #fee2e2;
         color: #991b1b;
         font-weight: 700;
@@ -348,9 +421,27 @@
     }
 
     @media (max-width: 900px) {
-        .summary-grid,
+        .support-hero,
+        .booking-summary,
         .form-grid {
             grid-template-columns: 1fr;
+        }
+
+        .chat-composer {
+            grid-template-columns: 1fr;
+        }
+
+        .panel-switch {
+            max-width: none;
+        }
+
+        .student-chat-header {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .chat-message {
+            max-width: 92%;
         }
     }
 </style>
@@ -360,7 +451,7 @@
 @php
     $recordedSessions = $bookings->count();
     $pendingSessions = $bookings->where('status', 'pending')->count();
-    $defaultPanel = ($errors->any() || session('success')) ? 'book-session' : 'chart-board';
+    $defaultPanel = ($errors->any() || session('success')) ? 'book-session' : 'chat-board';
     $campusOptions = ['MP campus', 'Main campus'];
     $sexOptions = ['Male', 'Female', 'Other', 'Prefer not to say'];
     $studyYearOptions = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
@@ -375,28 +466,15 @@
     ];
 @endphp
 
-<div class="summary-grid">
-    <section class="panel-card">
+<section class="support-hero">
+    <div>
         <h2>Counselling Support</h2>
-        <p class="panel-copy">Choose the counselling option you need today. Your student chat board gives you practical support in the moment, while the booking section lets you request a counselling session with your preferred date and time.</p>
-        <div class="action-row">
-            <button type="button" class="action-button {{ $defaultPanel === 'chart-board' ? 'is-active' : '' }}" data-target-panel="chart-board">Student Chat Board</button>
-            <button type="button" class="action-button is-alt {{ $defaultPanel === 'book-session' ? 'is-active' : '' }}" data-target-panel="book-session">Book Session</button>
+        <div class="panel-switch" role="tablist" aria-label="Counselling options">
+            <button type="button" class="panel-tab {{ $defaultPanel === 'chat-board' ? 'is-active' : '' }}" data-target-panel="chat-board" role="tab" aria-selected="{{ $defaultPanel === 'chat-board' ? 'true' : 'false' }}">Chatboard</button>
+            <button type="button" class="panel-tab {{ $defaultPanel === 'book-session' ? 'is-active' : '' }}" data-target-panel="book-session" role="tab" aria-selected="{{ $defaultPanel === 'book-session' ? 'true' : 'false' }}">Book Counselling</button>
         </div>
-    </section>
-
-    <aside class="stat-card">
-        <div>
-            <span class="stat-label">Recorded Sessions</span>
-            <div class="stat-value">{{ $recordedSessions }}</div>
-        </div>
-        <div>
-            <span class="stat-label">Pending Sessions</span>
-            <div class="stat-value">{{ $pendingSessions }}</div>
-        </div>
-        <p class="stat-note">Use Student Chat Board for guided support with exams, workload, relationships, money concerns, or stress, and use Book Session when you want a counsellor follow-up recorded in the database.</p>
-    </aside>
-</div>
+    </div>
+</section>
 
 @if (session('success'))
     <div class="banner banner-success">{{ session('success') }}</div>
@@ -406,53 +484,61 @@
     <div class="banner banner-error">{{ $errors->first() }}</div>
 @endif
 
-<section class="panel-card detail-panel {{ $defaultPanel !== 'chart-board' ? 'is-hidden' : '' }}" data-panel="chart-board">
-    <h4>Student Chat Board</h4>
-    <p class="panel-copy">Use this space for calm, practical support with exams, workload, relationships, money concerns, or feeling overwhelmed.</p>
-
-    <div class="safe-box">
-        <strong>If You Feel Unsafe</strong>
-        <p>If you may act on thoughts of harming yourself or someone else, or you are unsafe right now, contact campus security, local emergency services, the clinic, or someone you trust immediately. This chat can support planning, but it cannot replace urgent in-person help.</p>
-    </div>
-
-    <div class="model-spotlight">
-        <h5>Student support assistant</h5>
-        <p class="panel-copy mb-0">The support assistant is available for continuing students in the Student Chat Board.</p>
-        <div class="model-meta">
-            <span class="model-pill" id="active-emergency-model-label">{{ $emergencyChatMeta['model_label'] }}</span>
-            <span class="model-pill" id="active-emergency-model-provider">{{ $emergencyChatMeta['model_provider'] }}</span>
+<section class="panel-card detail-panel {{ $defaultPanel !== 'chat-board' ? 'is-hidden' : '' }}" id="student-chat-board" data-panel="chat-board">
+    <div class="student-chat-shell">
+        <div class="student-chat-header">
+            <div>
+                <h4>Student Chat Board</h4>
+            </div>
+            <span class="chat-status-pill">Support chat</span>
         </div>
-        <p class="panel-copy mb-0 mt-3" id="active-emergency-model-description">{{ $emergencyChatMeta['model_description'] }}</p>
-    </div>
 
-    <div class="message-board" id="emergency-chat-board" aria-live="polite">
-        <div class="chat-message assistant">Hi. I am here to help you think this through. Tell me what feels hardest right now: exams, workload, relationships, money, or just feeling overwhelmed.</div>
-    </div>
+        <details class="safe-box" id="student-chat-safebox">
+            <summary>If You Feel Unsafe</summary>
+            <p>If you may act on thoughts of harming yourself or someone else, or you are unsafe right now, contact campus security, local emergency services, the clinic, or someone you trust immediately. This chat can support planning, but it cannot replace urgent in-person help.</p>
+        </details>
 
-    <form id="emergency-chat-form" class="mt-3">
-        <div class="mb-3">
-            <label for="emergency-message" class="form-label">Student support message</label>
-            <textarea id="emergency-message" class="form-control" rows="5" maxlength="2000" placeholder="Example: I feel stressed about my final exams and I need help making a study plan." required></textarea>
-        </div>
-        <button type="submit" class="submit-button" id="emergency-send-button">Send message</button>
-    </form>
+        <div class="message-board" id="emergency-chat-board" aria-live="polite" role="log"></div>
+
+        <form id="emergency-chat-form" class="chat-composer">
+            <div>
+                <label for="emergency-message" class="form-label sr-only">Student support message</label>
+                <textarea id="emergency-message" class="form-control" rows="2" maxlength="2000" placeholder="Type your message..." aria-label="Student support message" required></textarea>
+            </div>
+            <button type="submit" class="submit-button" id="emergency-send-button">Send</button>
+        </form>
+    </div>
 </section>
 
-<section class="panel-card detail-panel {{ $defaultPanel !== 'book-session' ? 'is-hidden' : '' }}" data-panel="book-session">
-    <h4>Book Session</h4>
-    <p class="panel-copy">Fill in the form below to book a counselling session. When you submit it, the record is stored in the database through the existing counselling booking route.</p>
+<section class="panel-card detail-panel booking-panel {{ $defaultPanel !== 'book-session' ? 'is-hidden' : '' }}" id="book-session" data-panel="book-session">
+    <div class="booking-panel-header">
+        <h4>Book Session</h4>
+        <p class="panel-copy mb-0">This form is separate from the chat board. Submit it only when you want a counsellor appointment recorded for follow-up.</p>
+    </div>
 
-    <form action="{{ route('counselling.bookings.store') }}" method="POST" id="counselling-booking-form">
+    <div class="booking-summary">
+        <div class="stat-card">
+            <span class="stat-label">Recorded Sessions</span>
+            <div class="stat-value">{{ $recordedSessions }}</div>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Pending Sessions</span>
+            <div class="stat-value">{{ $pendingSessions }}</div>
+        </div>
+    </div>
+
+    <form action="{{ route('counselling.bookings.store') }}" method="POST" id="counselling-booking-form" novalidate>
         @csrf
         <div class="form-grid">
             <div>
                 <label for="campus" class="form-label">Campus</label>
-                <select name="campus" id="campus" class="form-select" required>
+                <select name="campus" id="campus" class="form-select" required aria-describedby="campus-help">
                     <option value="">Select campus</option>
                     @foreach ($campusOptions as $campusOption)
                         <option value="{{ $campusOption }}" {{ old('campus') === $campusOption ? 'selected' : '' }}>{{ $campusOption }}</option>
                     @endforeach
                 </select>
+                <div id="campus-help" class="stat-note">Choose the campus where you'd like to attend the session.</div>
             </div>
 
             <div>
@@ -467,7 +553,8 @@
 
             <div>
                 <label for="programme" class="form-label">Program</label>
-                <input type="text" name="programme" id="programme" class="form-control" maxlength="255" value="{{ old('programme') }}" required>
+                <input type="text" name="programme" id="programme" class="form-control" maxlength="255" value="{{ old('programme') }}" required aria-describedby="programme-help">
+                <div id="programme-help" class="stat-note">Your study program helps us match appropriate support.</div>
             </div>
 
             <div>
@@ -510,16 +597,17 @@
 
             <div class="full-width">
                 <label for="reason" class="form-label">Cause of counselling</label>
-                <select name="reason" id="reason" class="form-select" required>
+                <select name="reason" id="reason" class="form-select" required aria-describedby="reason-help">
                     <option value="">Select cause of counselling</option>
                     @foreach ($counsellingReasonOptions as $reasonOption)
                         <option value="{{ $reasonOption }}" {{ old('reason') === $reasonOption ? 'selected' : '' }}>{{ $reasonOption }}</option>
                     @endforeach
                 </select>
+                <div id="reason-help" class="stat-note">If none match, pick the closest option and briefly explain when the counsellor contacts you.</div>
             </div>
         </div>
 
-        <button type="submit" class="submit-button">Book Counselling Session</button>
+        <button type="submit" class="submit-button" id="book-session-button">Request Session</button>
     </form>
 
     <div class="sessions-list">
@@ -571,12 +659,14 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        const buttons = Array.from(document.querySelectorAll('[data-target-panel]'));
+        const panelButtons = Array.from(document.querySelectorAll('[data-target-panel]'));
         const panels = Array.from(document.querySelectorAll('[data-panel]'));
 
         const activatePanel = function (panelName) {
-            buttons.forEach(function (button) {
-                button.classList.toggle('is-active', button.dataset.targetPanel === panelName);
+            panelButtons.forEach(function (button) {
+                const isActive = button.dataset.targetPanel === panelName;
+                button.classList.toggle('is-active', isActive);
+                button.setAttribute('aria-selected', String(isActive));
             });
 
             panels.forEach(function (panel) {
@@ -584,7 +674,7 @@
             });
         };
 
-        buttons.forEach(function (button) {
+        panelButtons.forEach(function (button) {
             button.addEventListener('click', function () {
                 activatePanel(button.dataset.targetPanel);
             });
@@ -791,16 +881,16 @@
         const chatForm = document.getElementById('emergency-chat-form');
         const chatInput = document.getElementById('emergency-message');
         const sendButton = document.getElementById('emergency-send-button');
-        const modelLabel = document.getElementById('active-emergency-model-label');
-        const modelProvider = document.getElementById('active-emergency-model-provider');
-        const modelDescription = document.getElementById('active-emergency-model-description');
         const emergencyReplyUrl = @json(route('counselling.emergency.reply', [], false));
-        const conversation = [
-            {
-                role: 'assistant',
-                content: 'Hi. I am here to help you think this through. Tell me what feels hardest right now: exams, workload, relationships, money, or just feeling overwhelmed.'
-            }
-        ];
+        const initialChatMessages = @json(($chatMessages ?? collect())->map(fn ($message) => [
+            'role' => $message->role,
+            'content' => $message->content,
+        ])->values());
+        const welcomeChatMessage = {
+            role: 'assistant',
+            content: 'Hi. I am here to help you think this through. Tell me what feels hardest right now: exams, workload, relationships, money, or just feeling overwhelmed.'
+        };
+        const conversation = initialChatMessages.length > 0 ? [...initialChatMessages] : [welcomeChatMessage];
 
         const appendMessage = function (role, content, extraClass) {
             if (!chatBoard) {
@@ -813,6 +903,24 @@
             chatBoard.appendChild(message);
             chatBoard.scrollTop = chatBoard.scrollHeight;
         };
+
+        const removeTypingMessage = function () {
+            document.getElementById('emergency-chat-typing')?.remove();
+        };
+
+        const showTypingMessage = function () {
+            removeTypingMessage();
+            appendMessage('assistant', 'Support is responding...', 'typing');
+            const typingMessage = chatBoard ? chatBoard.lastElementChild : null;
+
+            if (typingMessage) {
+                typingMessage.id = 'emergency-chat-typing';
+            }
+        };
+
+        conversation.forEach(function (message) {
+            appendMessage(message.role, message.content);
+        });
 
         if (chatForm && chatInput && sendButton) {
             chatForm.addEventListener('submit', async function (event) {
@@ -828,6 +936,7 @@
                 chatInput.value = '';
                 sendButton.disabled = true;
                 sendButton.textContent = 'Sending...';
+                showTypingMessage();
 
                 try {
                     const response = await fetch(emergencyReplyUrl, {
@@ -852,29 +961,37 @@
                         throw new Error(data.message || 'Student support chat is unavailable right now.');
                     }
 
-                    if (modelLabel && data.model_label) {
-                        modelLabel.textContent = data.model_label;
-                    }
-
-                    if (modelProvider && data.model_provider) {
-                        modelProvider.textContent = data.model_provider;
-                    }
-
-                    if (modelDescription && data.model_description) {
-                        modelDescription.textContent = data.model_description;
-                    }
+                    removeTypingMessage();
 
                     appendMessage('assistant', data.reply);
                     conversation.push({ role: 'assistant', content: data.reply });
                 } catch (error) {
+                    removeTypingMessage();
                     appendMessage('error', error.message || 'Student support chat is unavailable right now.', 'error');
                 } finally {
                     sendButton.disabled = false;
-                    sendButton.textContent = 'Send message';
+                    sendButton.textContent = 'Send';
                     chatInput.focus();
                 }
             });
         }
+
+        const preferredSummaryEl = document.getElementById('preferred-session-summary');
+        const bookSessionButton = document.getElementById('book-session-button');
+
+        if (preferredSummaryEl) {
+            preferredSummaryEl.setAttribute('role', 'status');
+            preferredSummaryEl.setAttribute('aria-live', 'polite');
+        }
+
+        if (bookingForm && bookSessionButton) {
+            bookingForm.addEventListener('submit', function () {
+                // simple UX: prevent double submits and show waiting state
+                bookSessionButton.disabled = true;
+                bookSessionButton.textContent = 'Requesting...';
+            });
+        }
+
     });
 </script>
 @endsection

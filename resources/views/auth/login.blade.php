@@ -12,12 +12,15 @@
             .card { width: 100%; max-width: 420px; background: #ffffff; border-radius: 1rem; padding: 2rem; box-shadow: 0 20px 60px rgba(0,0,0,0.08); }
             .card h1 { margin: 0 0 1rem; font-size: 1.75rem; }
             .field { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+            .field-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
             .field label { font-weight: 600; font-size: 0.95rem; }
             .field input { width: 100%; border: 1px solid #d1d5db; border-radius: 0.75rem; padding: 0.85rem 1rem; font-size: 1rem; }
             .button { width: 100%; border: none; border-radius: 0.75rem; padding: 0.95rem 1rem; background: #1f2937; color: white; font-size: 1rem; font-weight: 600; cursor: pointer; }
             .button:hover { background: #111827; }
             .error { color: #b91c1c; margin-bottom: 1rem; }
             .note { margin-top: 1rem; color: #6b7280; font-size: 0.95rem; }
+            .link { color: #1f2937; font-size: 0.9rem; font-weight: 700; text-decoration: none; }
+            .link:hover { text-decoration: underline; }
         </style>
     </head>
     <body>
@@ -50,7 +53,10 @@
                     <p class="note" style="margin-top: 0; margin-bottom: 1rem;">Continuing students can sign in with either their email address or student ID.</p>
 
                     <div class="field">
-                        <label for="password">Password</label>
+                        <div class="field-row">
+                            <label for="password">Password</label>
+                            <a href="{{ route('password.request') }}" class="link">Forgot password?</a>
+                        </div>
                         <input id="password" type="password" name="password" required>
                     </div>
 
